@@ -856,6 +856,7 @@ async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
   
   // Get next billing date
   const nextBillingDate = await getNextBillingDate(subscriptionId);
+  const nextBillingDay = nextBillingDate ? new Date(nextBillingDate).getUTCDate() : undefined;
   
   const { error } = await supabase
     .from("subscriptions")
@@ -872,6 +873,22 @@ async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
   } else {
     console.log("Subscription marked active:", subscriptionId);
   }
+
+  // Also keep client_subscriptions in sync with Stripe's real billing cycle
+  const clientSubUpdate: Record<string, unknown> = {
+    subscription_status: "active",
+    updated_at: new Date().toISOString(),
+  };
+  if (nextBillingDate) {
+    clientSubUpdate.next_billing_date = nextBillingDate.split("T")[0];
+  }
+  if (nextBillingDay && !isNaN(nextBillingDay)) {
+    clientSubUpdate.billing_day = nextBillingDay;
+  }
+  await supabase
+    .from("client_subscriptions")
+    .update(clientSubUpdate)
+    .eq("stripe_subscription_id", subscriptionId);
   
   // Sync to client_profiles
   await updateClientProfile(customerEmail, {

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import Stripe from "https://esm.sh/stripe@14.21.0";
 import { sendEmail } from "../_shared/ses-client.ts";
 
 const corsHeaders = {
@@ -617,12 +618,45 @@ serve(async (req) => {
       const monthlyAmount = sub.monthly_amount || 0;
       if (monthlyAmount <= 0) continue;
 
-      // Determine the billing day of month (e.g. 10, 19, 15, 24, 28, etc.)
+      // Determine the billing day of month (e.g. 5, 10, 19, 15, 24, 28, etc.)
       let billingDay = sub.billing_day;
       if (!billingDay && sub.next_billing_date) {
         const d = new Date(sub.next_billing_date);
-        if (!isNaN(d.getTime())) billingDay = d.getDate();
+        if (!isNaN(d.getTime())) billingDay = d.getUTCDate();
       }
+
+      // If backed by a live Stripe subscription, verify the real Stripe billing cycle date
+      const stripeSecretKey = Deno.env.get("STRIPE_SECRET_KEY");
+      if (sub.stripe_subscription_id && stripeSecretKey) {
+        try {
+          const stripe = new Stripe(stripeSecretKey, { apiVersion: "2023-10-16" });
+          const liveSub = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
+          if (liveSub.status === "canceled" || liveSub.status === "incomplete_expired") {
+            continue;
+          }
+          if (liveSub.current_period_end) {
+            const periodEndDate = new Date(liveSub.current_period_end * 1000);
+            const periodEndIso = periodEndDate.toISOString().split("T")[0];
+            const stripeDayUtc = periodEndDate.getUTCDate();
+            // Only override if billingDay is missing or differs by more than 1 day (accounting for US/UTC timezone boundary)
+            if (!billingDay || Math.abs(stripeDayUtc - billingDay) > 1) {
+              billingDay = stripeDayUtc;
+              await supabase
+                .from("client_subscriptions")
+                .update({ billing_day: billingDay, next_billing_date: periodEndIso })
+                .eq("id", sub.id);
+            } else if (sub.next_billing_date !== periodEndIso) {
+              await supabase
+                .from("client_subscriptions")
+                .update({ next_billing_date: periodEndIso })
+                .eq("id", sub.id);
+            }
+          }
+        } catch (stripeErr) {
+          console.warn(`[Invoice Reminders] Could not verify Stripe subscription ${sub.stripe_subscription_id}:`, stripeErr);
+        }
+      }
+
       if (!billingDay) billingDay = 1; // default to 1st if unspecified
 
       const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -828,7 +862,9 @@ serve(async (req) => {
         const pastDueDateIso = pastDueDate.toISOString().split("T")[0];
         const dedupeKey = `${profile.id}:overdue_15_days:${pastDueDateIso}`;
 
-        const isPastDue = sub.subscription_status === "past_due" || profile.subscription_status === "past_due";
+        // Check this specific subscription's status only so a past_due status on one
+        // subscription never triggers false overdue notices for a different active subscription.
+        const isPastDue = sub.subscription_status === "past_due";
 
         if (isPastDue && !sentMap.has(dedupeKey)) {
           console.log(`[Reminder: 15 Days Overdue] Triggering for ${profile.email} - ${sub.label}`);

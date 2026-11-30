@@ -28,11 +28,13 @@ import {
   Landmark,
   Copy,
   Check,
+  MessageSquareHeart,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
 import { OnboardingResponsesModal } from "@/components/admin/OnboardingResponsesModal";
+import { ClientFeedbackSection } from "@/components/client/ClientFeedbackCard";
 import {
   Dialog,
   DialogContent,
@@ -184,6 +186,7 @@ const ClientDashboard = () => {
   const [managingBilling, setManagingBilling] = useState(false);
   const [checkingOutSubId, setCheckingOutSubId] = useState<string | null>(null);
   const [showResponses, setShowResponses] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showBankTransferModal, setShowBankTransferModal] = useState(false);
   const [showConfirmTransferModal, setShowConfirmTransferModal] = useState(false);
   const [submittingTransfer, setSubmittingTransfer] = useState(false);
@@ -754,8 +757,17 @@ const ClientDashboard = () => {
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {getStatusBadge()}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowFeedbackModal(true)}
+                className="gap-1.5"
+              >
+                <MessageSquareHeart className="w-4 h-4 text-primary" />
+                <span>Give Feedback</span>
+              </Button>
               {isAdmin && (
                 <Button variant="outline" size="sm" onClick={() => navigate("/admin/dashboard")}>
                   Admin Panel
@@ -766,6 +778,24 @@ const ClientDashboard = () => {
               </Button>
             </div>
           </div>
+
+          {/* Automated Feedback Invitation Card (non-blocking) + Two-Step Feedback/Testimonial Modal */}
+          <ClientFeedbackSection
+            clientProfileId={profile.id}
+            firstName={profile.firstName}
+            lastName={profile.lastName}
+            email={profile.email}
+            companyName={
+              profile.entityName ||
+              profile.contractDetails?.clientTradeName ||
+              profile.contractDetails?.clientLegalName ||
+              null
+            }
+            roleTitle={profile.contractDetails?.signerTitle || null}
+            isAdminPreview={Boolean(paramClientId && isAdmin)}
+            externalOpen={showFeedbackModal}
+            onExternalOpenChange={setShowFeedbackModal}
+          />
 
           {/* Contract Signing Required Banner (Always Highest Priority for pending or partially signed contracts) */}
           {!isDiscovery && profile.plan !== "advertising" && profile.contractStatus !== "signed" ? (

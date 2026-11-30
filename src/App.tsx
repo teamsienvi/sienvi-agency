@@ -15,6 +15,7 @@ const AdminClients = lazy(() => import("./pages/AdminClients"));
 const AdminClientWorkspace = lazy(() => import("./pages/AdminClientWorkspace"));
 const AdminCreateClient = lazy(() => import("./pages/AdminCreateClient"));
 const AdminBilling = lazy(() => import("./pages/AdminBilling"));
+const AdminFeedback = lazy(() => import("./pages/AdminFeedback"));
 const Success = lazy(() => import("./pages/Success"));
 const SelectServices = lazy(() => import("./pages/SelectServices"));
 const CheckoutSummary = lazy(() => import("./pages/CheckoutSummary"));
@@ -65,6 +66,7 @@ const App = () => (
               <Route path="/admin/clients/:id" element={<AdminClientWorkspace />} />
               <Route path="/admin/create-client" element={<AdminCreateClient />} />
               <Route path="/admin/billing" element={<AdminBilling />} />
+              <Route path="/admin/feedback" element={<AdminFeedback />} />
               <Route path="/ugc-ai-influencer" element={<UgcAiInfluencer />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />

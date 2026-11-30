@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  MessageSquareHeart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +60,11 @@ const PRIMARY_NAV: NavItem[] = [
     label: "Revenue & Billing",
     href: "/admin/billing",
     icon: BarChart3,
+  },
+  {
+    label: "Feedback & Reviews",
+    href: "/admin/feedback",
+    icon: MessageSquareHeart,
   },
 ];
 

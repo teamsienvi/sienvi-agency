@@ -50,6 +50,7 @@ import {
   HelpCircle,
   Save,
   Plus,
+  MessageSquareHeart,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { EditClientModal } from "@/components/admin/EditClientModal";
@@ -590,6 +591,40 @@ export default function AdminClientWorkspace() {
               >
                 <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>View Web Contract</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Feedback &amp; Testimonials
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={async () => {
+                  try {
+                    const { data, error } = await (supabase.rpc as any)("admin_trigger_milestone_feedback", {
+                      p_client_profile_id: client.id,
+                      p_milestone_label: "Project Accepted / Results Review",
+                    });
+                    if (error) throw error;
+                    if (data?.created) {
+                      toast.success(data.message || "Milestone feedback invitation queued");
+                    } else {
+                      toast.warning(data?.message || "Could not create request (cooldown or already open)");
+                    }
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to trigger milestone feedback");
+                  }
+                }}
+                className="gap-2 cursor-pointer"
+              >
+                <MessageSquareHeart className="w-3.5 h-3.5 text-primary" />
+                <span>Trigger Milestone Feedback</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate("/admin/feedback")}
+                className="gap-2 cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Open Feedback Queue</span>
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
