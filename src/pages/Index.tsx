@@ -127,7 +127,7 @@ const Index = () => {
       transition={{ duration: 0.5 }}
     >
       <SEOHead 
-        title="Sienvi Agency | AI Automation, Strategic Coaching & Growth Support"
+        title="Sienvi | AI Automation, Strategic Coaching & Growth Support"
         description="Scale your business with AI-first systems, automation, content, and strategic consulting. Premium agency services for entrepreneurs."
         canonical="https://sienvi.com/"
       />

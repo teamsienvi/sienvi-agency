@@ -9,7 +9,7 @@ const distDir = path.resolve(__dirname, '../dist');
 const routes = [
   {
     path: '',
-    title: 'Sienvi Agency | AI Automation, Strategic Coaching & Growth Support',
+    title: 'Sienvi | AI Automation, Strategic Coaching & Growth Support',
     description: 'Scale your business with AI-first systems, automation, content, and strategic consulting. Premium agency services for entrepreneurs and small businesses.',
     canonical: 'https://sienvi.com/',
     h1: 'Sienvi Agency: Turn Your Vision Into Business Reality',
@@ -224,7 +224,7 @@ const routes = [
   },
   {
     path: 'ugc-ai-influencer',
-    title: 'UGC AI Influencer & Video Lab | Autonomous Creator Fleets | Sienvi Agency',
+    title: 'UGC AI Influencer & Video Lab | AI Creator Fleets | Sienvi',
     description: 'Scale founder authority, relatable customer social proof, and multi-hook video ads with autonomous AI creator fleets, digital twin avatars, and 24–48h turnaround.',
     canonical: 'https://sienvi.com/ugc-ai-influencer',
     h1: 'Autonomous UGC AI Influencers & Video Fleets',
