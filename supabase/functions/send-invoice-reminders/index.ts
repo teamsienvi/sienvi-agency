@@ -632,8 +632,23 @@ serve(async (req) => {
           const stripe = new Stripe(stripeSecretKey, { apiVersion: "2023-10-16" });
           const liveSub = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
           if (liveSub.status === "canceled" || liveSub.status === "incomplete_expired") {
+            if (sub.subscription_status !== liveSub.status) {
+              await supabase
+                .from("client_subscriptions")
+                .update({ subscription_status: liveSub.status, updated_at: new Date().toISOString() })
+                .eq("id", sub.id);
+            }
             continue;
           }
+
+          // Always sync live Stripe subscription_status into memory & DB so paid/active
+          // subscriptions can never trigger false overdue emails from stale DB status.
+          const dbPatch: Record<string, unknown> = {};
+          if (liveSub.status && sub.subscription_status !== liveSub.status) {
+            sub.subscription_status = liveSub.status;
+            dbPatch.subscription_status = liveSub.status;
+          }
+
           if (liveSub.current_period_end) {
             const periodEndDate = new Date(liveSub.current_period_end * 1000);
             const periodEndIso = periodEndDate.toISOString().split("T")[0];
@@ -641,16 +656,19 @@ serve(async (req) => {
             // Only override if billingDay is missing or differs by more than 1 day (accounting for US/UTC timezone boundary)
             if (!billingDay || Math.abs(stripeDayUtc - billingDay) > 1) {
               billingDay = stripeDayUtc;
-              await supabase
-                .from("client_subscriptions")
-                .update({ billing_day: billingDay, next_billing_date: periodEndIso })
-                .eq("id", sub.id);
+              dbPatch.billing_day = billingDay;
+              dbPatch.next_billing_date = periodEndIso;
             } else if (sub.next_billing_date !== periodEndIso) {
-              await supabase
-                .from("client_subscriptions")
-                .update({ next_billing_date: periodEndIso })
-                .eq("id", sub.id);
+              dbPatch.next_billing_date = periodEndIso;
             }
+          }
+
+          if (Object.keys(dbPatch).length > 0) {
+            dbPatch.updated_at = new Date().toISOString();
+            await supabase
+              .from("client_subscriptions")
+              .update(dbPatch)
+              .eq("id", sub.id);
           }
         } catch (stripeErr) {
           console.warn(`[Invoice Reminders] Could not verify Stripe subscription ${sub.stripe_subscription_id}:`, stripeErr);
