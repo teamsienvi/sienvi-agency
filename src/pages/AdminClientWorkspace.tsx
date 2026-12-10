@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { openContractDocument } from "@/lib/contractStorage";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -1417,7 +1418,7 @@ export default function AdminClientWorkspace() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => window.open(client.contractDetails.uploadedProposalUrl, "_blank")}
+                          onClick={() => openContractDocument(client.contractDetails.uploadedProposalUrl, "proposal")}
                           className="h-8 text-xs border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50"
                         >
                           <Download className="w-3.5 h-3.5 mr-1.5" />
@@ -1429,11 +1430,23 @@ export default function AdminClientWorkspace() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => window.open(client.contractDetails.uploadedContractUrl, "_blank")}
+                          onClick={() => openContractDocument(client.contractDetails.uploadedContractUrl, "original contract")}
                           className="h-8 text-xs"
                         >
                           <Download className="w-3.5 h-3.5 mr-1.5" />
-                          Download Original PDF
+                          Download Original Contract
+                        </Button>
+                      )}
+
+                      {client.contractDetails?.previousContractUrl && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openContractDocument(client.contractDetails.previousContractUrl, "archived contract")}
+                          className="h-8 text-xs"
+                        >
+                          <Download className="w-3.5 h-3.5 mr-1.5" />
+                          Archived Contract
                         </Button>
                       )}
 

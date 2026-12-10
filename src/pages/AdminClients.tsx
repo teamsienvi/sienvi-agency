@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { openContractDocument } from "@/lib/contractStorage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -1419,36 +1420,45 @@ const AdminClients = () => {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => window.open(selectedClient.contractDetails.uploadedProposalUrl, "_blank")}
+                          onClick={() => openContractDocument(selectedClient.contractDetails.uploadedProposalUrl, "proposal")}
                           className="h-8 text-xs font-medium rounded-lg border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 shadow-2xs active:scale-[0.98] transition-all"
                         >
                           <Download className="w-3.5 h-3.5 mr-1.5" />
                           View Proposal PDF
                         </Button>
                       )}
+                      {selectedClient.contractDetails?.uploadedContractUrl && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openContractDocument(selectedClient.contractDetails.uploadedContractUrl, "original contract")}
+                          className="h-8 text-xs font-medium rounded-lg border-border/80 hover:border-slate-400 dark:hover:border-slate-600 bg-background hover:bg-muted/60 shadow-2xs active:scale-[0.98] transition-all"
+                        >
+                          <Download className="w-3.5 h-3.5 mr-1.5" />
+                          Download Original Contract
+                        </Button>
+                      )}
+                      {selectedClient.contractDetails?.previousContractUrl && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openContractDocument(selectedClient.contractDetails.previousContractUrl, "archived contract")}
+                          className="h-8 text-xs font-medium rounded-lg border-border/80 hover:border-slate-400 dark:hover:border-slate-600 bg-background hover:bg-muted/60 shadow-2xs active:scale-[0.98] transition-all"
+                        >
+                          <Download className="w-3.5 h-3.5 mr-1.5" />
+                          Archived Contract
+                        </Button>
+                      )}
                       {selectedClient.contractStatus === "signed" ? (
-                        <>
-                          {selectedClient.contractDetails?.uploadedContractUrl && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => window.open(selectedClient.contractDetails.uploadedContractUrl, "_blank")}
-                              className="h-8 text-xs font-medium rounded-lg border-border/80 hover:border-slate-400 dark:hover:border-slate-600 bg-background hover:bg-muted/60 shadow-2xs active:scale-[0.98] transition-all"
-                            >
-                              <Download className="w-3.5 h-3.5 mr-1.5" />
-                              Download Original Contract
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => window.open(`/contract?view=true&clientId=${selectedClient.id}`, "_blank")}
-                            className="h-8 text-xs font-medium rounded-lg border-border/80 hover:border-slate-400 dark:hover:border-slate-600 bg-background hover:bg-muted/60 shadow-2xs active:scale-[0.98] transition-all"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
-                            View Signed Web Contract
-                          </Button>
-                        </>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => window.open(`/contract?view=true&clientId=${selectedClient.id}`, "_blank")}
+                          className="h-8 text-xs font-medium rounded-lg border-border/80 hover:border-slate-400 dark:hover:border-slate-600 bg-background hover:bg-muted/60 shadow-2xs active:scale-[0.98] transition-all"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                          View Signed Web Contract
+                        </Button>
                       ) : (
                         <>
                           <Button

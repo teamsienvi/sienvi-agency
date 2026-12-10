@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { openContractDocument } from "@/lib/contractStorage";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -857,7 +858,7 @@ const ClientDashboard = () => {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => window.open(profile.contractDetails.uploadedProposalUrl, "_blank")}
+                          onClick={() => openContractDocument(profile.contractDetails.uploadedProposalUrl, "proposal")}
                           className="bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200"
                         >
                           <FileText className="w-4 h-4 mr-1.5" />
@@ -1589,7 +1590,7 @@ const ClientDashboard = () => {
                       size="sm"
                       variant="outline"
                       className="bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200 text-xs font-semibold shrink-0"
-                      onClick={() => window.open(profile.contractDetails.uploadedProposalUrl, "_blank")}
+                      onClick={() => openContractDocument(profile.contractDetails.uploadedProposalUrl, "proposal")}
                     >
                       <FileText className="w-3.5 h-3.5 mr-1.5" />
                       View Proposal PDF
@@ -1688,7 +1689,7 @@ const ClientDashboard = () => {
                       size="sm"
                       variant="ghost"
                       className="h-7 text-xs text-slate-600 hover:text-slate-900 shrink-0"
-                      onClick={() => window.open(profile.contractDetails.previousContractUrl, "_blank")}
+                      onClick={() => openContractDocument(profile.contractDetails.previousContractUrl, "archived agreement")}
                     >
                       <FileText className="w-3 h-3 mr-1" />
                       View Original

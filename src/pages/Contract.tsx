@@ -7,6 +7,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/b
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { getContractFileType, openContractDocument, resolveContractSignedUrl } from "@/lib/contractStorage";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -61,6 +62,53 @@ const Contract = () => {
   const [signerTitle, setSignerTitle] = useState("Authorized Signatory");
   const [pdfNumPages, setPdfNumPages] = useState<number>(0);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [resolvedContractUrl, setResolvedContractUrl] = useState<string | null>(null);
+  const [resolvingContractUrl, setResolvingContractUrl] = useState<boolean>(false);
+  const [contractUrlError, setContractUrlError] = useState<string | null>(null);
+
+  const loadSignedContractUrl = useCallback(async (rawUrl: string) => {
+    setResolvingContractUrl(true);
+    setContractUrlError(null);
+    setPdfNumPages(0);
+    const signedUrl = await resolveContractSignedUrl(rawUrl, 3600);
+    if (signedUrl) {
+      setResolvedContractUrl(signedUrl);
+    } else {
+      setResolvedContractUrl(null);
+      setContractUrlError("Unable to load the secure contract document. Please ensure you are signed in and try again.");
+    }
+    setResolvingContractUrl(false);
+  }, []);
+
+  useEffect(() => {
+    const rawUrl = profile?.contractDetails?.uploadedContractUrl;
+    if (!rawUrl) {
+      setResolvedContractUrl(null);
+      setResolvingContractUrl(false);
+      setContractUrlError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setResolvingContractUrl(true);
+    setContractUrlError(null);
+    setPdfNumPages(0);
+
+    resolveContractSignedUrl(rawUrl, 3600).then((signedUrl) => {
+      if (cancelled) return;
+      if (signedUrl) {
+        setResolvedContractUrl(signedUrl);
+      } else {
+        setResolvedContractUrl(null);
+        setContractUrlError("Unable to load the secure contract document. Please ensure you are signed in and try again.");
+      }
+      setResolvingContractUrl(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.contractDetails?.uploadedContractUrl]);
 
   const copyToClipboard = (text: string, fieldId: string) => {
     navigator.clipboard.writeText(text);
@@ -1439,10 +1487,11 @@ const Contract = () => {
             </CardHeader>
             <CardContent className="prose prose-sm max-w-none print:p-0">
               {profile?.contractDetails?.uploadedContractUrl ? (() => {
-                const contractUrl = profile.contractDetails.uploadedContractUrl;
-                const fileName = profile.contractDetails.uploadedContractName || 'Service Agreement';
-                const isPdf = contractUrl.toLowerCase().endsWith('.pdf');
-                const isDocx = contractUrl.toLowerCase().endsWith('.docx') || contractUrl.toLowerCase().endsWith('.doc');
+                const rawContractUrl = profile.contractDetails.uploadedContractUrl;
+                const fileName = profile.contractDetails.uploadedContractName || "Service Agreement";
+                const fileType = getContractFileType(rawContractUrl, fileName);
+                const isPdf = fileType === "pdf";
+                const isDocx = fileType === "docx";
 
                 return (
                   <>
@@ -1470,7 +1519,7 @@ const Contract = () => {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => window.open(profile.contractDetails.uploadedProposalUrl, "_blank")}
+                          onClick={() => openContractDocument(profile.contractDetails.uploadedProposalUrl, "proposal")}
                           className="bg-card hover:bg-accent text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800 shrink-0 font-medium text-xs shadow-2xs"
                         >
                           <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
@@ -1481,7 +1530,35 @@ const Contract = () => {
 
                     <h3 className="font-semibold text-base mt-4 mb-2">Contract Document</h3>
 
-                    {isPdf ? (
+                    {resolvingContractUrl ? (
+                      <div className="flex items-center justify-center p-12 rounded-lg border bg-muted/30 mb-6">
+                        <Loader2 className="w-6 h-6 animate-spin text-primary mr-2" />
+                        <span className="text-sm text-muted-foreground">Loading secure contract document...</span>
+                      </div>
+                    ) : !resolvedContractUrl ? (
+                      <div className="text-center p-8 rounded-lg border bg-muted/30 text-muted-foreground mb-6 space-y-3">
+                        <p className="font-medium text-foreground">{contractUrlError || "Unable to load contract document"}</p>
+                        <div className="flex items-center justify-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => loadSignedContractUrl(rawContractUrl)}
+                          >
+                            Retry
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="default"
+                            onClick={() => openContractDocument(rawContractUrl, fileName)}
+                          >
+                            <Download className="w-3.5 h-3.5 mr-1.5" />
+                            Download Original Document
+                          </Button>
+                        </div>
+                      </div>
+                    ) : isPdf ? (
                       <div className="w-full rounded-lg border overflow-hidden bg-white mb-6 print:border-none print:rounded-none print:overflow-visible print:mb-0">
                         {/* Quick Jump & Document Toolbar */}
                         <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-100/90 border-b border-slate-200 text-xs print:hidden">
@@ -1502,28 +1579,32 @@ const Contract = () => {
                               >
                                 Page 1 (Overview)
                               </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs bg-white hover:bg-slate-50"
-                                onClick={() => {
-                                  document.getElementById("pdf-page-28")?.scrollIntoView({ behavior: "smooth" });
-                                }}
-                              >
-                                Page 28 (Signatures)
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs bg-white hover:bg-slate-50"
-                                onClick={() => {
-                                  document.getElementById("pdf-page-33")?.scrollIntoView({ behavior: "smooth" });
-                                }}
-                              >
-                                Page 33 (Exhibit B)
-                              </Button>
+                              {pdfNumPages >= 28 && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs bg-white hover:bg-slate-50"
+                                  onClick={() => {
+                                    document.getElementById("pdf-page-28")?.scrollIntoView({ behavior: "smooth" });
+                                  }}
+                                >
+                                  Page 28 (Signatures)
+                                </Button>
+                              )}
+                              {pdfNumPages >= 33 && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs bg-white hover:bg-slate-50"
+                                  onClick={() => {
+                                    document.getElementById("pdf-page-33")?.scrollIntoView({ behavior: "smooth" });
+                                  }}
+                                >
+                                  Page 33 (Exhibit B)
+                                </Button>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1532,22 +1613,20 @@ const Contract = () => {
                                 {pdfNumPages} Pages Total
                               </Badge>
                             )}
-                            <a
-                              href={contractUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download={fileName}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors shadow-2xs"
+                            <button
+                              type="button"
+                              onClick={() => openContractDocument(rawContractUrl, fileName)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors shadow-2xs cursor-pointer"
                             >
                               <Download className="w-3.5 h-3.5" />
                               Download Original PDF
-                            </a>
+                            </button>
                           </div>
                         </div>
 
                         <div className="max-h-[650px] overflow-y-auto print:max-h-none print:overflow-visible">
                           <Document
-                            file={contractUrl}
+                            file={resolvedContractUrl}
                             onLoadSuccess={onPdfLoadSuccess}
                             loading={
                               <div className="flex items-center justify-center p-12">
@@ -1558,9 +1637,13 @@ const Contract = () => {
                             error={
                               <div className="text-center p-8 text-muted-foreground">
                                 <p className="font-medium">Unable to load PDF</p>
-                                <a href={contractUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm mt-2 inline-block">
+                                <button
+                                  type="button"
+                                  onClick={() => openContractDocument(rawContractUrl, fileName)}
+                                  className="text-primary hover:underline text-sm mt-2 inline-block cursor-pointer"
+                                >
                                   Download document instead →
-                                </a>
+                                </button>
                               </div>
                             }
                           >
@@ -1578,7 +1661,7 @@ const Contract = () => {
                         </div>
                       </div>
                     ) : isDocx ? (() => {
-                      const viewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(contractUrl)}`;
+                      const viewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(resolvedContractUrl)}`;
                       return (
                         <>
                           <div className="w-full rounded-lg border overflow-hidden bg-white mb-6 print:hidden">
@@ -1588,14 +1671,13 @@ const Contract = () => {
                               title="Service Agreement"
                             />
                             <div className="flex items-center justify-center gap-2 py-2 bg-muted/50 border-t">
-                              <a
-                                href={contractUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs text-primary hover:underline"
+                              <button
+                                type="button"
+                                onClick={() => openContractDocument(rawContractUrl, fileName)}
+                                className="text-xs text-primary hover:underline cursor-pointer"
                               >
                                 Download original document: {fileName}
-                              </a>
+                              </button>
                             </div>
                           </div>
                           <div className="hidden print:block text-center p-6 border-2 border-slate-300 rounded-lg bg-slate-50 mb-6">
@@ -1609,14 +1691,13 @@ const Contract = () => {
                       <div className="bg-muted p-6 rounded-lg space-y-4 text-sm mb-6">
                         <p className="font-medium">Custom Agreement Uploaded</p>
                         <p className="text-muted-foreground">Document: {fileName}</p>
-                        <a
-                          href={contractUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-block text-primary hover:underline font-medium"
+                        <button
+                          type="button"
+                          onClick={() => openContractDocument(rawContractUrl, fileName)}
+                          className="inline-block text-primary hover:underline font-medium cursor-pointer"
                         >
                           Open / Download Agreement Document →
-                        </a>
+                        </button>
                         <p className="text-xs text-muted-foreground">Please review the agreement above and sign below.</p>
                       </div>
                     )}
