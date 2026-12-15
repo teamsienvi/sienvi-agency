@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Lock,
   Loader2,
@@ -42,7 +45,7 @@ interface FeedbackModalProps {
   onFeedbackCompleted?: () => void;
 }
 
-type ModalStep = "private_feedback" | "optional_testimonial" | "done";
+type ModalStep = "private_feedback" | "testimonial" | "done";
 
 function createIdempotencyKey(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -65,23 +68,20 @@ export function FeedbackModal({
 }: FeedbackModalProps) {
   const [step, setStep] = useState<ModalStep>("private_feedback");
 
-  // Step 1: Private feedback state (preserved across submission failures)
+  // Step 1: Private feedback state (preserved across retries)
   const [rating, setRating] = useState<FeedbackRating | null>(null);
   const [privateComment, setPrivateComment] = useState("");
   const [wantsFollowUp, setWantsFollowUp] = useState(false);
-  const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [savedSubmissionId, setSavedSubmissionId] = useState<string | null>(null);
 
-  // Step 2: Optional testimonial state (STRICTLY separate from privateComment)
+  // Step 2: Required testimonial state (STRICTLY separate from privateComment)
   const [testimonialText, setTestimonialText] = useState("");
   const [displayName, setDisplayName] = useState(defaultDisplayName);
   const [displayRole, setDisplayRole] = useState(defaultDisplayRole);
   const [displayCompany, setDisplayCompany] = useState(defaultDisplayCompany);
   const [publishPermission, setPublishPermission] = useState(false); // Always starts unchecked
-  const [submittingTestimonial, setSubmittingTestimonial] = useState(false);
-  const [testimonialError, setTestimonialError] = useState<string | null>(null);
-  const [submittedTestimonial, setSubmittedTestimonial] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Stable idempotency keys per modal session so retries & double clicks never duplicate
   const feedbackKeyRef = useRef<string>(createIdempotencyKey("fb"));
@@ -95,14 +95,12 @@ export function FeedbackModal({
       setPrivateComment("");
       setWantsFollowUp(false);
       setFeedbackError(null);
-      setSavedSubmissionId(null);
       setTestimonialText("");
       setDisplayName(defaultDisplayName);
       setDisplayRole(defaultDisplayRole);
       setDisplayCompany(defaultDisplayCompany);
       setPublishPermission(false);
-      setTestimonialError(null);
-      setSubmittedTestimonial(false);
+      setSubmitError(null);
       feedbackKeyRef.current = createIdempotencyKey("fb");
       testimonialKeyRef.current = createIdempotencyKey("ts");
     }
@@ -115,23 +113,45 @@ export function FeedbackModal({
     if (!displayCompany && defaultDisplayCompany) setDisplayCompany(defaultDisplayCompany);
   }, [defaultDisplayName, defaultDisplayRole, defaultDisplayCompany, displayName, displayRole, displayCompany]);
 
-  const handleSubmitPrivateFeedback = async (e: React.FormEvent) => {
+  const handleContinueToTestimonial = (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingFeedback) return;
     if (!rating) {
       setFeedbackError("Please choose a rating from Very Poor to Excellent.");
       return;
     }
+    setFeedbackError(null);
+    setSubmitError(null);
+    setStep("testimonial");
+  };
+
+  const handleSubmitAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    if (!rating) {
+      setStep("private_feedback");
+      setFeedbackError("Please choose a rating from Very Poor to Excellent.");
+      return;
+    }
+    if (!testimonialText.trim()) {
+      setSubmitError("Please write a short testimonial to complete your submission.");
+      return;
+    }
+    if (!displayName.trim()) {
+      setSubmitError("Please provide the display name to attribute this testimonial.");
+      return;
+    }
     if (isAdminPreview) {
-      toast.info("Admin preview is read-only — feedback was not submitted.");
+      toast.info("Admin preview is read-only — feedback and testimonial were not submitted.");
       return;
     }
 
-    setSubmittingFeedback(true);
-    setFeedbackError(null);
+    setSubmitting(true);
+    setSubmitError(null);
 
     try {
-      const { data, error } = await (supabase.rpc as any)("submit_client_feedback", {
+      // 1. Save private feedback (idempotent via feedbackKeyRef)
+      const { data: fbData, error: fbError } = await (supabase.rpc as any)("submit_client_feedback", {
         p_client_profile_id: clientProfileId,
         p_rating: rating,
         p_comment: privateComment.trim() || null,
@@ -140,84 +160,58 @@ export function FeedbackModal({
         p_idempotency_key: feedbackKeyRef.current,
       });
 
-      if (error) throw error;
+      if (fbError) throw fbError;
 
-      const submissionId = data?.submission?.id || null;
-      setSavedSubmissionId(submissionId);
-      // Never copy privateComment into testimonialText — ensure Step 2 starts clean & unchecked
-      setTestimonialText("");
-      setPublishPermission(false);
-      setTestimonialError(null);
-      toast.success("Your private feedback has been sent to our team.");
-      onFeedbackCompleted?.();
-      // Offer optional testimonial step to EVERY respondent regardless of rating
-      setStep("optional_testimonial");
-    } catch (err: any) {
-      console.error("Failed to submit private feedback:", err);
-      // Preserve entered rating, comment, and checkbox so user can retry safely
-      setFeedbackError(
-        err?.message || "We couldn't save your feedback right now. Your text is preserved—please try again."
-      );
-    } finally {
-      setSubmittingFeedback(false);
-    }
-  };
+      const submissionId: string | null = fbData?.submission?.id || null;
 
-  const handleSubmitTestimonial = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submittingTestimonial) return;
-
-    if (!testimonialText.trim()) {
-      setTestimonialError("Please enter your testimonial text, or click Skip.");
-      return;
-    }
-    if (!displayName.trim()) {
-      setTestimonialError("Please provide the display name to attribute this testimonial.");
-      return;
-    }
-    if (isAdminPreview) {
-      toast.info("Admin preview is read-only — testimonial was not submitted.");
-      return;
-    }
-
-    setSubmittingTestimonial(true);
-    setTestimonialError(null);
-
-    try {
-      const { error } = await (supabase.rpc as any)("submit_client_testimonial", {
+      // 2. Save required testimonial linked to the submission (idempotent via testimonialKeyRef)
+      const { data: tsData, error: tsError } = await (supabase.rpc as any)("submit_client_testimonial", {
         p_client_profile_id: clientProfileId,
         p_testimonial_text: testimonialText.trim(),
         p_display_name: displayName.trim(),
         p_display_role: displayRole.trim() || null,
         p_display_company: displayCompany.trim() || null,
         p_publish_permission_granted: publishPermission,
-        p_feedback_submission_id: savedSubmissionId,
+        p_feedback_submission_id: submissionId,
         p_idempotency_key: testimonialKeyRef.current,
       });
 
-      if (error) throw error;
+      if (tsError) throw tsError;
 
-      setSubmittedTestimonial(true);
-      toast.success("Thank you for sharing a testimonial! Our team will review it.");
+      const testimonialId: string | null = tsData?.testimonial?.id || null;
+
+      // 3. Notify the 3 admin emails (best-effort; never fail an already-saved submission)
+      if (submissionId) {
+        supabase.functions
+          .invoke("send-feedback-notification", {
+            body: { submissionId, testimonialId },
+          })
+          .then(({ error: notifyErr }) => {
+            if (notifyErr) {
+              console.warn("Admin feedback email notification failed:", notifyErr);
+            }
+          })
+          .catch((notifyErr) => {
+            console.warn("Admin feedback email notification error:", notifyErr);
+          });
+      }
+
+      toast.success("Thank you! Your feedback and testimonial have been submitted.");
+      onFeedbackCompleted?.();
       setStep("done");
     } catch (err: any) {
-      console.error("Failed to submit testimonial:", err);
-      // Preserve all entered fields for safe retry
-      setTestimonialError(
-        err?.message || "We couldn't submit your testimonial right now. Your text is preserved—please try again."
+      console.error("Failed to submit feedback & testimonial:", err);
+      // Preserve all entered fields for safe idempotent retry
+      setSubmitError(
+        err?.message || "We couldn't submit your feedback right now. Your text is preserved—please try again."
       );
     } finally {
-      setSubmittingTestimonial(false);
+      setSubmitting(false);
     }
   };
 
-  const handleSkipTestimonial = () => {
-    setSubmittedTestimonial(false);
-    setStep("done");
-  };
-
   const handleClose = (nextOpen: boolean) => {
-    if (!nextOpen && (submittingFeedback || submittingTestimonial)) return;
+    if (!nextOpen && submitting) return;
     onOpenChange(nextOpen);
   };
 
@@ -232,16 +226,21 @@ export function FeedbackModal({
                   <MessageSquareHeart className="w-5 h-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-lg">Share Private Feedback</DialogTitle>
+                  <div className="flex items-center gap-2">
+                    <DialogTitle className="text-lg">Share Your Feedback</DialogTitle>
+                    <Badge variant="secondary" className="text-[10px] font-medium">
+                      Step 1 of 2
+                    </Badge>
+                  </div>
                   <DialogDescription className="text-xs flex items-center gap-1 mt-0.5">
                     <Lock className="w-3 h-3" />
-                    Private to the SIENVI team — never published automatically.
+                    Private feedback goes directly to the SIENVI team.
                   </DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
-            <form onSubmit={handleSubmitPrivateFeedback} className="space-y-5 pt-2">
+            <form onSubmit={handleContinueToTestimonial} className="space-y-5 pt-2">
               {feedbackError && (
                 <Alert variant="destructive" className="py-2.5">
                   <AlertCircle className="h-4 w-4" />
@@ -303,7 +302,7 @@ export function FeedbackModal({
                   placeholder="Share honest feedback directly with our team..."
                   value={privateComment}
                   onChange={(e) => setPrivateComment(e.target.value)}
-                  disabled={submittingFeedback}
+                  disabled={submitting}
                   className="resize-y text-sm"
                 />
               </div>
@@ -314,7 +313,7 @@ export function FeedbackModal({
                   id="wants-follow-up"
                   checked={wantsFollowUp}
                   onCheckedChange={(checked) => setWantsFollowUp(checked === true)}
-                  disabled={submittingFeedback}
+                  disabled={submitting}
                   className="mt-0.5"
                 />
                 <Label
@@ -330,31 +329,20 @@ export function FeedbackModal({
                   type="button"
                   variant="ghost"
                   onClick={() => handleClose(false)}
-                  disabled={submittingFeedback}
+                  disabled={submitting}
                 >
-                  Cancel
+                  Later
                 </Button>
-                <Button type="submit" disabled={submittingFeedback || !rating}>
-                  {submittingFeedback ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Sending...
-                    </>
-                  ) : feedbackError ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      Retry Sending Feedback
-                    </>
-                  ) : (
-                    "Send Private Feedback"
-                  )}
+                <Button type="submit" disabled={!rating}>
+                  Continue to Testimonial
+                  <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Button>
               </div>
             </form>
           </>
         )}
 
-        {step === "optional_testimonial" && (
+        {step === "testimonial" && (
           <>
             <DialogHeader>
               <div className="flex items-center gap-2.5">
@@ -362,43 +350,49 @@ export function FeedbackModal({
                   <Quote className="w-5 h-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-lg">Want To Share A Testimonial?</DialogTitle>
+                  <div className="flex items-center gap-2">
+                    <DialogTitle className="text-lg">Share Your Testimonial</DialogTitle>
+                    <Badge variant="secondary" className="text-[10px] font-medium">
+                      Step 2 of 2 · Required
+                    </Badge>
+                  </div>
                   <DialogDescription className="text-xs mt-0.5">
-                    Your private feedback has already been saved. This step is completely optional.
+                    Please write a short testimonial to complete your feedback submission.
                   </DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
-            <form onSubmit={handleSubmitTestimonial} className="space-y-4 pt-2">
+            <form onSubmit={handleSubmitAll} className="space-y-4 pt-2">
               <p className="text-sm text-muted-foreground leading-relaxed">
-                If you’re open to sharing a few words about working with SIENVI, we’d appreciate it.
-                You can mention what we helped with, what changed, or what stood out.
+                Tell us in a few words what working with SIENVI has been like — what we helped with,
+                what changed, or what stood out to you.
               </p>
 
-              {testimonialError && (
+              {submitError && (
                 <Alert variant="destructive" className="py-2.5">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-xs leading-relaxed">
-                    {testimonialError}
+                    {submitError}
                   </AlertDescription>
                 </Alert>
               )}
 
               <div className="space-y-1.5">
                 <Label htmlFor="testimonial-text" className="text-sm font-medium">
-                  Testimonial
+                  Testimonial <span className="text-destructive">*</span>
                 </Label>
                 <Textarea
                   id="testimonial-text"
                   rows={4}
-                  placeholder="Write a few words you'd be comfortable sharing publicly..."
+                  required
+                  placeholder="Write a few words about your experience with SIENVI..."
                   value={testimonialText}
                   onChange={(e) => {
                     setTestimonialText(e.target.value);
-                    setTestimonialError(null);
+                    setSubmitError(null);
                   }}
-                  disabled={submittingTestimonial}
+                  disabled={submitting}
                   className="resize-y text-sm"
                 />
               </div>
@@ -410,10 +404,11 @@ export function FeedbackModal({
                   </Label>
                   <Input
                     id="testimonial-name"
+                    required
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Your name"
-                    disabled={submittingTestimonial}
+                    disabled={submitting}
                     className="h-9 text-sm"
                   />
                 </div>
@@ -426,7 +421,7 @@ export function FeedbackModal({
                     value={displayRole}
                     onChange={(e) => setDisplayRole(e.target.value)}
                     placeholder="e.g., Founder"
-                    disabled={submittingTestimonial}
+                    disabled={submitting}
                     className="h-9 text-sm"
                   />
                 </div>
@@ -439,7 +434,7 @@ export function FeedbackModal({
                     value={displayCompany}
                     onChange={(e) => setDisplayCompany(e.target.value)}
                     placeholder="Company name"
-                    disabled={submittingTestimonial}
+                    disabled={submitting}
                     className="h-9 text-sm"
                   />
                 </div>
@@ -451,7 +446,7 @@ export function FeedbackModal({
                   id="testimonial-permission"
                   checked={publishPermission}
                   onCheckedChange={(checked) => setPublishPermission(checked === true)}
-                  disabled={submittingTestimonial}
+                  disabled={submitting}
                   className="mt-0.5"
                 />
                 <Label
@@ -463,7 +458,7 @@ export function FeedbackModal({
               </div>
               {!publishPermission && testimonialText.trim().length > 0 && (
                 <p className="text-[11px] text-muted-foreground">
-                  Note: Without checking the authorization box above, your note will stay private for internal review and will not be eligible for publication.
+                  Note: Without checking the authorization box above, your testimonial will stay private for internal review and will not be published publicly.
                 </p>
               )}
 
@@ -471,24 +466,31 @@ export function FeedbackModal({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={handleSkipTestimonial}
-                  disabled={submittingTestimonial}
+                  onClick={() => {
+                    setSubmitError(null);
+                    setStep("private_feedback");
+                  }}
+                  disabled={submitting}
                 >
-                  Skip
+                  <ArrowLeft className="w-4 h-4 mr-1.5" />
+                  Back
                 </Button>
-                <Button type="submit" disabled={submittingTestimonial || !testimonialText.trim()}>
-                  {submittingTestimonial ? (
+                <Button
+                  type="submit"
+                  disabled={submitting || !testimonialText.trim() || !displayName.trim()}
+                >
+                  {submitting ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                       Submitting...
                     </>
-                  ) : testimonialError ? (
+                  ) : submitError ? (
                     <>
                       <RefreshCw className="w-4 h-4 mr-2" />
-                      Retry Testimonial
+                      Retry Submission
                     </>
                   ) : (
-                    "Submit Testimonial"
+                    "Submit Feedback & Testimonial"
                   )}
                 </Button>
               </div>
@@ -504,9 +506,8 @@ export function FeedbackModal({
             <div className="space-y-1.5">
               <h3 className="text-lg font-semibold">Thank You for Your Feedback!</h3>
               <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                {submittedTestimonial
-                  ? "We’ve received both your private feedback and your testimonial. Our team will review your testimonial before anything is published."
-                  : "Your private feedback has been shared directly with the SIENVI team."}
+                We’ve received both your feedback and your testimonial. Our team will review your
+                submission shortly.
               </p>
             </div>
             <div className="pt-2">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Clock, Loader2, MessageSquareHeart, X } from "lucide-react";
+import { Clock, Loader2, MessageSquareHeart } from "lucide-react";
 import { toast } from "sonner";
 import {
   ClientFeedbackRequest,
@@ -36,12 +36,14 @@ export function ClientFeedbackSection({
   onExternalOpenChange,
 }: ClientFeedbackSectionProps) {
   const [activeRequest, setActiveRequest] = useState<ClientFeedbackRequest | null>(null);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
   const [canSnooze, setCanSnooze] = useState(true);
   const [permissionText, setPermissionText] = useState(DEFAULT_PERMISSION_TEXT);
-  const [respondingAction, setRespondingAction] = useState<"remind_later" | "no_thanks" | null>(null);
+  const [respondingAction, setRespondingAction] = useState<"remind_later" | null>(null);
   const [internalModalOpen, setInternalModalOpen] = useState(false);
   const [modalRequestId, setModalRequestId] = useState<string | null>(null);
   const shownLoggedRef = useRef<string | null>(null);
+  const autoOpenedRef = useRef<string | null>(null);
 
   const modalOpen = externalOpen !== undefined ? externalOpen || internalModalOpen : internalModalOpen;
 
@@ -70,6 +72,7 @@ export function ClientFeedbackSection({
         setPermissionText(res.settings.permission_text);
       }
       setActiveRequest(res?.activeRequest || null);
+      setHasSubmitted(Boolean(res?.hasSubmitted));
       setCanSnooze(res?.canSnooze ?? true);
     } catch (err) {
       console.warn("Feedback state check failed:", err);
@@ -80,45 +83,51 @@ export function ClientFeedbackSection({
     evaluateState();
   }, [evaluateState]);
 
-  // Record that the invitation card was actually shown to the client (once per request)
+  // Record impression & auto-pop the feedback/testimonial modal on login when not yet submitted
   useEffect(() => {
     if (!activeRequest || isAdminPreview) return;
-    if (shownLoggedRef.current === activeRequest.id) return;
-    shownLoggedRef.current = activeRequest.id;
 
-    (supabase.rpc as any)("record_feedback_invitation_shown", {
-      p_request_id: activeRequest.id,
-    }).catch((err: any) => {
-      console.warn("Could not log invitation impression:", err);
-    });
-  }, [activeRequest, isAdminPreview]);
+    if (shownLoggedRef.current !== activeRequest.id) {
+      shownLoggedRef.current = activeRequest.id;
+      (supabase.rpc as any)("record_feedback_invitation_shown", {
+        p_request_id: activeRequest.id,
+      }).catch((err: any) => {
+        console.warn("Could not log invitation impression:", err);
+      });
+    }
+
+    const isExplicitAdminTrigger =
+      activeRequest.trigger_type === "milestone" || activeRequest.trigger_type === "manual_admin";
+
+    if ((!hasSubmitted || isExplicitAdminTrigger) && autoOpenedRef.current !== activeRequest.id) {
+      autoOpenedRef.current = activeRequest.id;
+      setModalRequestId(activeRequest.id);
+      setInternalModalOpen(true);
+    }
+  }, [activeRequest, hasSubmitted, isAdminPreview]);
 
   const handleOpenFromCard = () => {
     setModalRequestId(activeRequest?.id || null);
     setInternalModalOpen(true);
   };
 
-  const handleRespond = async (action: "remind_later" | "no_thanks") => {
+  const handleSnooze = async () => {
     if (!activeRequest || respondingAction) return;
     if (isAdminPreview) {
       toast.info("Admin preview is read-only.");
       return;
     }
 
-    setRespondingAction(action);
+    setRespondingAction("remind_later");
     try {
       const { error } = await (supabase.rpc as any)("respond_to_feedback_invitation", {
         p_request_id: activeRequest.id,
-        p_action: action,
+        p_action: "remind_later",
       });
       if (error) throw error;
 
       setActiveRequest(null);
-      if (action === "remind_later") {
-        toast.success("No problem! We'll check back in 7 days.");
-      } else {
-        toast.info("Got it — we've closed this request. You can still share feedback anytime.");
-      }
+      toast.success("No problem! We'll remind you again in 7 days.");
     } catch (err: any) {
       toast.error(err?.message || "Could not update feedback preference. Please try again.");
     } finally {
@@ -131,7 +140,7 @@ export function ClientFeedbackSection({
 
   return (
     <>
-      {/* Non-blocking Dashboard Invitation Card */}
+      {/* Dashboard Feedback Card (visible if client closed the popup without submitting yet) */}
       {activeRequest && (
         <Card className="border-primary/25 bg-gradient-to-r from-primary/5 via-background to-background shadow-xs">
           <CardContent className="p-5 sm:p-6">
@@ -146,10 +155,10 @@ export function ClientFeedbackSection({
                   </h2>
                   <p className="text-sm text-foreground/90 leading-relaxed max-w-2xl">
                     Hey {greetingName}! 😊 We’d love to hear how your experience with SIENVI has been.
-                    What’s working well, and what could we do better?
+                    Share your quick feedback and a brief testimonial with our team.
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Your feedback goes privately to our team. Sharing a public testimonial is completely optional.
+                    Takes less than a minute — once submitted, this prompt won’t pop up again.
                   </p>
                 </div>
               </div>
@@ -157,13 +166,13 @@ export function ClientFeedbackSection({
 
             <div className="flex flex-wrap items-center gap-2 mt-4 sm:pl-12">
               <Button size="sm" onClick={handleOpenFromCard} disabled={respondingAction !== null}>
-                Share Feedback
+                Share Feedback & Testimonial
               </Button>
               {canSnooze && (
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleRespond("remind_later")}
+                  onClick={handleSnooze}
                   disabled={respondingAction !== null}
                   className="gap-1.5"
                 >
@@ -175,26 +184,12 @@ export function ClientFeedbackSection({
                   Remind Me Later
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleRespond("no_thanks")}
-                disabled={respondingAction !== null}
-                className="text-muted-foreground hover:text-foreground gap-1"
-              >
-                {respondingAction === "no_thanks" ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <X className="w-3.5 h-3.5" />
-                )}
-                No Thanks
-              </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Two-step Private Feedback -> Optional Testimonial Modal */}
+      {/* Two-step Feedback + Required Testimonial Modal */}
       <FeedbackModal
         open={modalOpen}
         onOpenChange={setModalOpen}
@@ -207,6 +202,7 @@ export function ClientFeedbackSection({
         isAdminPreview={isAdminPreview}
         onFeedbackCompleted={() => {
           setActiveRequest(null);
+          setHasSubmitted(true);
         }}
       />
     </>

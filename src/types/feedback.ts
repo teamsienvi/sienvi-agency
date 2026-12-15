@@ -117,6 +117,7 @@ export interface ClientTestimonial {
 export interface ClientFeedbackStateResponse {
   settings: FeedbackAutomationSettings;
   activeRequest: ClientFeedbackRequest | null;
+  hasSubmitted?: boolean;
   canSnooze?: boolean;
   snoozedUntil?: string | null;
   cooldownUntil?: string | null;

@@ -586,7 +586,7 @@ export default function AdminFeedback() {
               </div>
               <p className="text-2xl font-bold mt-1">{metrics.testimonialsSubmitted}</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Optional step completions
+                Submitted with feedback
               </p>
             </CardContent>
           </Card>
