@@ -138,7 +138,13 @@ export default function AdminDashboard() {
         {/* 1. Executive Revenue Telemetry Grid */}
         <section aria-labelledby="revenue-telemetry-heading">
           <h2 id="revenue-telemetry-heading" className="sr-only">Revenue Telemetry</h2>
-          {data && <ExecutiveRevenueGrid metrics={data.revenue} />}
+          {data && (
+            <ExecutiveRevenueGrid
+              metrics={data.revenue}
+              channels={data.composition.channels}
+              attentionQueue={data.attentionQueue}
+            />
+          )}
         </section>
 
         {/* 2. Operations & Telemetry Core: 2-column Layout */}
