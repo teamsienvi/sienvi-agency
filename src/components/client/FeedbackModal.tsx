@@ -119,6 +119,10 @@ export function FeedbackModal({
       setFeedbackError("Please choose a rating from Very Poor to Excellent.");
       return;
     }
+    if (!privateComment.trim()) {
+      setFeedbackError("Please share a few words about what’s working well or what we could do better.");
+      return;
+    }
     setFeedbackError(null);
     setSubmitError(null);
     setStep("testimonial");
@@ -131,6 +135,11 @@ export function FeedbackModal({
     if (!rating) {
       setStep("private_feedback");
       setFeedbackError("Please choose a rating from Very Poor to Excellent.");
+      return;
+    }
+    if (!privateComment.trim()) {
+      setStep("private_feedback");
+      setFeedbackError("Please share a few words about what’s working well or what we could do better.");
       return;
     }
     if (!testimonialText.trim()) {
@@ -290,18 +299,22 @@ export function FeedbackModal({
                 </div>
               </div>
 
-              {/* Optional private text */}
+              {/* Required private feedback text */}
               <div className="space-y-2">
                 <Label htmlFor="private-feedback-comment" className="text-sm font-medium">
                   What’s working well, or what could we do better?{" "}
-                  <span className="text-muted-foreground font-normal">(Optional)</span>
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Textarea
                   id="private-feedback-comment"
                   rows={4}
+                  required
                   placeholder="Share honest feedback directly with our team..."
                   value={privateComment}
-                  onChange={(e) => setPrivateComment(e.target.value)}
+                  onChange={(e) => {
+                    setPrivateComment(e.target.value);
+                    setFeedbackError(null);
+                  }}
                   disabled={submitting}
                   className="resize-y text-sm"
                 />
@@ -333,7 +346,7 @@ export function FeedbackModal({
                 >
                   Later
                 </Button>
-                <Button type="submit" disabled={!rating}>
+                <Button type="submit" disabled={!rating || !privateComment.trim()}>
                   Continue to Testimonial
                   <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Button>

@@ -66,6 +66,16 @@ const PRIMARY_NAV: NavItem[] = [
     href: "/admin/feedback",
     icon: MessageSquareHeart,
   },
+  {
+    label: "Agreements Archive",
+    href: "/admin/agreements",
+    icon: FileCheck2,
+  },
+  {
+    label: "Operations & Reports",
+    href: "/admin/operations",
+    icon: Settings2,
+  },
 ];
 
 const EXTERNAL_TOOLS: NavItem[] = [
@@ -74,23 +84,6 @@ const EXTERNAL_TOOLS: NavItem[] = [
     href: "https://dashboard.stripe.com",
     icon: CreditCard,
     isExternal: true,
-  },
-];
-
-const PLANNED_MODULES: NavItem[] = [
-  {
-    label: "Agreements Archive",
-    href: "#",
-    icon: FileCheck2,
-    badge: "Phase 3",
-    isPlanned: true,
-  },
-  {
-    label: "Operations & Reports",
-    href: "#",
-    icon: Settings2,
-    badge: "Phase 3",
-    isPlanned: true,
   },
 ];
 
@@ -259,54 +252,6 @@ export function AdminSidebar({
                 }
 
                 return linkElement;
-              })}
-            </div>
-          </div>
-
-          {/* Planned Roadmap Modules (Non-clickable to avoid dead routes) */}
-          <div>
-            {!isCollapsed && (
-              <p className="px-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                Roadmap
-              </p>
-            )}
-            <div className="space-y-1">
-              {PLANNED_MODULES.map((item) => {
-                const Icon = item.icon;
-                const plannedElement = (
-                  <div
-                    key={item.label}
-                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 select-none cursor-not-allowed ${
-                      isCollapsed ? "justify-center px-2" : ""
-                    }`}
-                    title={`${item.label} (Planned for ${item.badge})`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Icon className="h-4 w-4 shrink-0 text-slate-400" />
-                      {!isCollapsed && <span className="truncate">{item.label}</span>}
-                    </div>
-                    {!isCollapsed && item.badge && (
-                      <span className="text-[10px] font-medium bg-muted/60 text-muted-foreground px-1.5 py-0.5 rounded border border-border/50">
-                        {item.badge}
-                      </span>
-                    )}
-                  </div>
-                );
-
-                if (isCollapsed) {
-                  return (
-                    <TooltipProvider key={item.label} delayDuration={100}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>{plannedElement}</TooltipTrigger>
-                        <TooltipContent side="right" className="text-xs">
-                          {item.label} ({item.badge})
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  );
-                }
-
-                return plannedElement;
               })}
             </div>
           </div>
