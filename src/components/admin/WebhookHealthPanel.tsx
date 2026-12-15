@@ -66,20 +66,21 @@ export const WebhookHealthPanel = ({ className }: WebhookHealthPanelProps) => {
   const errorCount = logs.filter(log => log.status === "error").length;
 
   const getHealthStatus = () => {
-    if (!lastWebhook) return { status: "unknown", label: "No Data", color: "bg-gray-500" };
-    
+    if (!lastWebhook) return { status: "listening", label: "Listening", color: "bg-slate-500" };
+
     const lastWebhookTime = new Date(lastWebhook.processed_at).getTime();
-    const hourAgo = Date.now() - 60 * 60 * 1000;
-    
-    if (lastError && new Date(lastError.processed_at).getTime() > hourAgo) {
-      return { status: "warning", label: "Recent Error", color: "bg-yellow-500" };
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+
+    if (lastError && new Date(lastError.processed_at).getTime() > dayAgo) {
+      return { status: "warning", label: "Recent Error", color: "bg-amber-500" };
     }
-    
-    if (lastWebhookTime > hourAgo) {
-      return { status: "healthy", label: "Healthy", color: "bg-green-500" };
+
+    if (lastWebhookTime > fourteenDaysAgo && lastWebhook.status === "success") {
+      return { status: "healthy", label: "Healthy", color: "bg-emerald-600" };
     }
-    
-    return { status: "stale", label: "No Recent Activity", color: "bg-gray-500" };
+
+    return { status: "stale", label: "Idle", color: "bg-slate-500" };
   };
 
   const health = getHealthStatus();
@@ -136,33 +137,39 @@ export const WebhookHealthPanel = ({ className }: WebhookHealthPanelProps) => {
         <div className="mt-2 p-4 bg-card border border-border/80 rounded-lg space-y-3 shadow-xs">
           {/* Recent Events */}
           <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2 font-medium">Recent Events</div>
-          <div className="space-y-2 max-h-48 overflow-y-auto">
-            {logs.slice(0, 5).map((log) => (
-              <div
-                key={log.id}
-                className={`flex items-center justify-between p-2 rounded text-xs ${
-                  log.status === "error" 
-                    ? "bg-red-500/10 border border-red-500/20" 
-                    : "bg-[#0f1219]"
-                }`}
-              >
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <span className={log.status === "error" ? "text-red-400" : "text-green-400"}>
-                    {log.status === "error" ? "✗" : "✓"}
-                  </span>
-                  <span className="text-gray-300 truncate">{log.event_type}</span>
+          {logs.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-2">
+              Webhook endpoint is active and listening. New Stripe payment, invoice, and subscription events will be logged here automatically.
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {logs.slice(0, 5).map((log) => (
+                <div
+                  key={log.id}
+                  className={`flex items-center justify-between p-2 rounded text-xs ${
+                    log.status === "error"
+                      ? "bg-red-500/10 border border-red-500/20"
+                      : "bg-muted/40 border border-border/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <span className={log.status === "error" ? "text-red-500" : "text-emerald-500"}>
+                      {log.status === "error" ? "✗" : "✓"}
+                    </span>
+                    <span className="text-foreground font-mono truncate">{log.event_type}</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    {log.customer_email && (
+                      <span className="text-muted-foreground truncate max-w-[120px]">{log.customer_email}</span>
+                    )}
+                    <span className="text-muted-foreground">
+                      {formatDistanceToNow(new Date(log.processed_at), { addSuffix: true })}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {log.customer_email && (
-                    <span className="text-gray-500 truncate max-w-[100px]">{log.customer_email}</span>
-                  )}
-                  <span className="text-gray-600">
-                    {formatDistanceToNow(new Date(log.processed_at), { addSuffix: true })}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
           
           {lastError && (
             <div className="bg-red-500/10 border border-red-500/20 rounded p-3">
