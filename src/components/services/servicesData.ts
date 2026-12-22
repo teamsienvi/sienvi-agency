@@ -50,7 +50,8 @@ export const services = [
       "Ongoing optimization (monthly retainer option)",
       "💡 Bundle with Custom AI Assistant or Custom Dashboard to save"
     ],
-    price: "Custom Pricing"
+    price: "Custom Pricing",
+    presentationRoute: "/services/ai-automation-agency"
   },
   {
     id: "custom-project-management",
@@ -97,7 +98,8 @@ export const services = [
       "Branded learning portal with user management",
       "💡 Bundle with Custom AI Assistant or Social Media Suite to save"
     ],
-    price: "Custom Pricing"
+    price: "Custom Pricing",
+    presentationRoute: "/services/custom-web-shopify-lms-development"
   },
   {
     id: "social-media-suite",
@@ -113,7 +115,8 @@ export const services = [
       "Performance tracking and analytics",
       "💡 Bundle with Custom AI Assistant or SEO/AEO to save"
     ],
-    price: "Custom Pricing"
+    price: "Custom Pricing",
+    presentationRoute: "/services/amazon-ppc-paid-ads-agency"
   },
   {
     id: "advertising-package",
@@ -130,7 +133,8 @@ export const services = [
       "💡 Select 3+ channels for bundle discount"
     ],
     price: "Custom Pricing",
-    isAdvertising: true
+    isAdvertising: true,
+    presentationRoute: "/services/amazon-ppc-paid-ads-agency"
   },
   // Row 3: Custom AI Assistant, Custom Website, SEO/AEO
   {
@@ -150,7 +154,8 @@ export const services = [
       "Ongoing optimization (monthly retainer option)",
       "💡 Bundle with Custom Website or LMS to save"
     ],
-    price: "Custom Pricing"
+    price: "Custom Pricing",
+    presentationRoute: "/services/ai-chatbot-ecommerce"
   },
   {
     id: "custom-website",
@@ -169,7 +174,8 @@ export const services = [
       "Training and support",
       "💡 Bundle with SEO/AEO or Custom AI Assistant to save"
     ],
-    price: "Custom Pricing"
+    price: "Custom Pricing",
+    presentationRoute: "/services/custom-web-shopify-lms-development"
   },
   {
     id: "seo-aeo",
@@ -184,7 +190,8 @@ export const services = [
       "Modern AI-powered SEO/AEO tools for search and answer engine performance",
       "💡 Bundle with Custom Website or Custom AI Assistant to save"
     ],
-    price: "Custom Pricing"
+    price: "Custom Pricing",
+    presentationRoute: "/services/aeo-ai-search-optimization"
   },
   // NOTE: Amazon Design Package is temporarily hidden
   // {

@@ -54,8 +54,15 @@ const Index = () => {
       "@context": "https://schema.org",
       "@type": "Organization",
       "name": "Sienvi",
+      "alternateName": "Sienvi Agency",
       "url": "https://sienvi.com",
       "logo": "https://sienvi.com/assets/sienvi_logo_text.png",
+      "sameAs": [
+        "https://www.instagram.com/sienviagency/",
+        "https://www.facebook.com/profile.php?id=61581875227035",
+        "https://www.linkedin.com/in/sienvi-agency-8961b2385/",
+        "https://www.tiktok.com/@sienviagency_"
+      ],
       "contactPoint": {
         "@type": "ContactPoint",
         "email": "info@sienvi.com",
@@ -69,18 +76,34 @@ const Index = () => {
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "How do I get started with Sienvi?",
+          "name": "What do AI automation agencies do?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "All services are custom-tailored to the client. Click 'Inquire for Details' on any service card to send a pre-filled scoping email directly to our team (info@sienvi.com), or schedule a strategy call via the calendar booking button."
+            "text": "An AI automation agency audits manual business, marketing, and e-commerce workflows and builds custom AI agents, Shopify AI chatbots, multi-agent systems, and API integrations that execute repeatable operations automatically."
           }
         },
         {
           "@type": "Question",
-          "name": "How is client onboarding managed?",
+          "name": "What is Answer Engine Optimization (AEO) and how does Sienvi help businesses rank in AI search?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Upon partnering, clients receive an invite email to register a secure login. The dashboard guides them through filling out operational details and signing the Client Service Agreement."
+            "text": "Answer Engine Optimization (AEO) and Generative Engine Optimization (GEO) structure your service pages, direct-answer FAQs, technical SEO, and JSON-LD schema so Google Search, Google AI Overviews, ChatGPT, and Perplexity cite your business for high-intent queries."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What services does Sienvi Agency offer?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sienvi delivers custom AI agents and workflow automation, AEO and AI search optimization, AI chatbots for Shopify and e-commerce, AI UGC video and AI influencer marketing, Amazon PPC management and paid social ads (Meta, TikTok, Google), and custom web, Shopify, and LMS development."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I get started with Sienvi?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "All services are custom-tailored to your business. Schedule a strategy call via our online calendar booking link or email info@sienvi.com to scope your custom roadmap."
           }
         }
       ]
@@ -88,12 +111,26 @@ const Index = () => {
 
     const localBusinessSchema = {
       "@context": "https://schema.org",
-      "@type": "LocalBusiness",
-      "name": "Sienvi",
+      "@type": "ProfessionalService",
+      "name": "Sienvi Agency",
+      "description": "AI automation agency delivering custom AI agents, AEO & AI search optimization, e-commerce AI chatbots, AI UGC video fleets, Amazon PPC, paid social ads, and custom Shopify & LMS development.",
       "image": "https://sienvi.com/assets/sienvi_logo_text.png",
       "email": "info@sienvi.com",
       "url": "https://sienvi.com",
-      "priceRange": "$$$"
+      "priceRange": "$$$",
+      "areaServed": "United States",
+      "hasOfferCatalog": {
+        "@type": "OfferCatalog",
+        "name": "Sienvi Agency Services",
+        "itemListElement": [
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "AI Automation Agency & Custom AI Agents", "url": "https://sienvi.com/services/ai-automation-agency" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "AEO & AI Search Optimization Services", "url": "https://sienvi.com/services/aeo-ai-search-optimization" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "AI Chatbot Agency for E-Commerce", "url": "https://sienvi.com/services/ai-chatbot-ecommerce" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "AI Influencer Marketing & AI UGC Video Lab", "url": "https://sienvi.com/ugc-ai-influencer" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Amazon PPC Management & Paid Social Ads", "url": "https://sienvi.com/services/amazon-ppc-paid-ads-agency" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Shopify, Custom Web & Custom LMS Development", "url": "https://sienvi.com/services/custom-web-shopify-lms-development" } }
+        ]
+      }
     };
 
     const createScript = (id: string, schema: object) => {
@@ -127,8 +164,8 @@ const Index = () => {
       transition={{ duration: 0.5 }}
     >
       <SEOHead 
-        title="Sienvi | AI Automation, Strategic Coaching & Growth Support"
-        description="Scale your business with AI-first systems, automation, content, and strategic consulting. Premium agency services for entrepreneurs."
+        title="AI Automation Agency, AEO/SEO & Growth Services | Sienvi"
+        description="AI automation agency building custom AI agents, Shopify AI chatbots, AEO & AI search optimization, AI UGC video fleets, Amazon PPC, paid social ads, and custom LMS/web platforms."
         canonical="https://sienvi.com/"
       />
       <BlueprintCanvas />

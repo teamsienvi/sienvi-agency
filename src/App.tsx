@@ -28,6 +28,7 @@ const Contract = lazy(() => import("./pages/Contract"));
 const Join = lazy(() => import("./pages/Join"));
 const Referral = lazy(() => import("./pages/Referral"));
 const UgcAiInfluencer = lazy(() => import("./pages/UgcAiInfluencer"));
+const ServiceLandingPage = lazy(() => import("./pages/ServiceLandingPage"));
 
 const queryClient = new QueryClient();
 
@@ -72,6 +73,7 @@ const App = () => (
               <Route path="/admin/agreements" element={<AdminAgreements />} />
               <Route path="/admin/operations" element={<AdminOperations />} />
               <Route path="/ugc-ai-influencer" element={<UgcAiInfluencer />} />
+              <Route path="/services/:slug" element={<ServiceLandingPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 import { UgcVideoShowcase } from "@/components/ugc/UgcVideoShowcase";
 
 export default function UgcAiInfluencer() {
@@ -38,6 +39,11 @@ export default function UgcAiInfluencer() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-white">
+      <SEOHead
+        title="AI Influencer Marketing & AI UGC Video Agency | Sienvi"
+        description="Scale high-converting AI UGC video ads, AI influencer marketing fleets, and founder digital twins with 24–48h turnaround for Meta, TikTok, and e-commerce."
+        canonical="https://sienvi.com/ugc-ai-influencer"
+      />
       <Navbar />
 
       <main className="flex-grow pt-24 pb-20">
